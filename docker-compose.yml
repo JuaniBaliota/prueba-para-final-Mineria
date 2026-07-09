@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    environment:
+      - DOCKER_CONTAINER=true
+    # Healthcheck nativo usando python para verificar que el endpoint /health responda 200
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health').getcode()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - churn_network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.gui
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://backend:8080/predecir
+    # Espera a que el backend esté HEALTHY (saludable), no solo iniciado
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - churn_network
+
+networks:
+  churn_network:
+    driver: bridge
